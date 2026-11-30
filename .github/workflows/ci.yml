@@ -22,10 +22,13 @@ jobs:
           node-version: 22
 
       - name: Check shell scripts
-        run: shellcheck installers/steamos/install.sh
+        run: shellcheck installers/steamos/install.sh installers/agent/install.sh
 
       - name: Test SteamOS installer
         run: node tests/steamos-installer.mjs
+
+      - name: Test Tegra Agent installer
+        run: node tests/agent-installer.mjs
 
       - name: Build production image
         run: docker build -t tegra-installers .
