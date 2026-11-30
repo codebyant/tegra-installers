@@ -9,6 +9,7 @@ The launcher itself lives in a separate repository. This repository contains onl
 | Platform | Status | Source |
 | --- | --- | --- |
 | SteamOS, Steam Deck and Steam Machine | Available | [`installers/steamos/install.sh`](installers/steamos/install.sh) |
+| Tegra Agent (Linux servers) | Available | [`installers/agent/install.sh`](installers/agent/install.sh) |
 | Generic Linux | Planned | Not available yet |
 | macOS | Planned | Not available yet |
 | Windows | Planned | Not available yet |
@@ -57,11 +58,45 @@ restarting the client. If Steam has not saved the shortcut yet, artwork setup is
 reported as a warning instead of failing the Tegra installation; running the same
 installer again safely retries it without requesting a duplicate shortcut.
 
+## Tegra Agent
+
+The Tegra Agent (`tegrad`) runs Minecraft servers on a Linux machine you own and
+lets you manage them from the Tegra launcher. Its source lives in
+[codebyant/tegrad](https://github.com/codebyant/tegrad).
+
+Quick installation (asks for `sudo`):
+
+```bash
+curl -fsSL https://get.tegramc.com/install-agent.sh | sh
+```
+
+Then link the machine to your Tegra account:
+
+```bash
+tegrad link
+```
+
+Install the latest beta or nightly instead with `--beta` or `--nightly`, or an
+exact release with `--version v1.0.1`. Every other option goes to the release's
+own installer, for example `--allow-lan 192.168.1.0/24` to let players on your
+local network reach the servers directly.
+
+The agent installer:
+
+- runs on Linux with systemd (`x86_64` or `aarch64`);
+- downloads only from the tegrad GitHub releases;
+- checks the Ed25519 signature of the release's `SHA256SUMS` with the key embedded
+  in the script, then the checksum of the installer files, before running anything;
+- then runs the release's own `install.sh`, which verifies the agent binary the
+  same way and sets it up as an unprivileged systemd service;
+- does not collect or send installation telemetry.
+
 ## Repository structure
 
 ```text
 installers/
   steamos/       Current SteamOS installer
+  agent/         Tegra Agent (tegrad) installer for Linux servers
   linux/         Future generic Linux installers
   macos/         Future macOS installers
   windows/       Future Windows installers
