@@ -9,9 +9,9 @@ The launcher itself lives in a separate repository. This repository contains onl
 | Platform | Status | Source |
 | --- | --- | --- |
 | SteamOS, Steam Deck and Steam Machine | Available | [`installers/steamos/install.sh`](installers/steamos/install.sh) |
+| macOS (Apple Silicon) | Available | [`installers/macos/install.sh`](installers/macos/install.sh) |
 | Tegra Agent (Linux servers) | Available | [`installers/agent/install.sh`](installers/agent/install.sh) |
 | Generic Linux | Planned | Not available yet |
-| macOS | Planned | Not available yet |
 | Windows | Planned | Not available yet |
 
 ## SteamOS
@@ -58,6 +58,37 @@ restarting the client. If Steam has not saved the shortcut yet, artwork setup is
 reported as a warning instead of failing the Tegra installation; running the same
 installer again safely retries it without requesting a duplicate shortcut.
 
+## macOS
+
+```bash
+curl -fsSL https://get.tegramc.com/install-mac.sh | bash
+```
+
+Install the latest beta instead:
+
+```bash
+curl -fsSL https://get.tegramc.com/install-mac.sh | bash -s -- --beta
+```
+
+The channel options are the same as in the SteamOS installer. Pass `--no-open` to
+leave Tegra closed after installing. Run the command again to update.
+
+Tegra is not notarized by Apple, so macOS asks for a manual approval when the
+`.dmg` is downloaded with a browser. Files downloaded by `curl` are not marked for
+that check. In exchange, trust rests on this script and on Tegra's servers: read
+the script first if you prefer.
+
+The macOS installer:
+
+- requires a Mac with Apple Silicon and macOS 12 or later;
+- does not require `sudo`, and does not change any macOS security setting;
+- accepts downloads only from Tegra's official CDN;
+- verifies the SHA-512 checksum, the app identifier and the integrity of its
+  signature before installing;
+- installs to `/Applications`, or to `~/Applications` when the account can't write there;
+- keeps the installed version if anything fails;
+- does not collect or send installation telemetry.
+
 ## Tegra Agent
 
 The Tegra Agent (`tegrad`) runs Minecraft servers on a Linux machine you own and
@@ -98,7 +129,7 @@ installers/
   steamos/       Current SteamOS installer
   agent/         Tegra Agent (tegrad) installer for Linux servers
   linux/         Future generic Linux installers
-  macos/         Future macOS installers
+  macos/         macOS installer
   windows/       Future Windows installers
 tests/           Installer integration tests
 public/          Static landing page
@@ -133,10 +164,11 @@ Requirements:
 - Bash
 - Docker, for validating the production image
 
-Run the SteamOS integration test:
+Run the integration tests:
 
 ```bash
 node tests/steamos-installer.mjs
+node tests/macos-installer.mjs
 ```
 
 Build the production container:

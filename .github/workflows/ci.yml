@@ -22,13 +22,36 @@ jobs:
           node-version: 22
 
       - name: Check shell scripts
-        run: shellcheck installers/steamos/install.sh installers/agent/install.sh
+        run: shellcheck installers/steamos/install.sh installers/macos/install.sh installers/agent/install.sh
 
       - name: Test SteamOS installer
         run: node tests/steamos-installer.mjs
+
+      - name: Test macOS installer
+        run: node tests/macos-installer.mjs
 
       - name: Test Tegra Agent installer
         run: node tests/agent-installer.mjs
 
       - name: Build production image
         run: docker build -t tegra-installers .
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install the published build with the system bash
+        run: /bin/bash installers/macos/install.sh --no-open
+
+      - name: Check that macOS opens it without an approval
+        run: |
+          if xattr -r /Applications/Tegra.app | grep -q com.apple.quarantine; then
+            echo 'The installed app is quarantined.'
+            exit 1
+          fi
+          open /Applications/Tegra.app
+          sleep 15
+          pgrep -x Tegra
+          pkill -x Tegra
