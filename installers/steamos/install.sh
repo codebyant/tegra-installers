@@ -349,7 +349,7 @@ tegra_install_steam_artwork() {
   tegra_log "$tegra_msg_artwork"
   for tegra_index in "${!tegra_artwork_files[@]}"; do
     tegra_source="$tegra_temp_dir/${tegra_artwork_files[$tegra_index]}"
-    tegra_artwork_downloads[$tegra_index]="$tegra_source"
+    tegra_artwork_downloads[tegra_index]="$tegra_source"
     if curl "${tegra_curl_args[@]}" --output "$tegra_source" \
       "$tegra_artwork_base_url/${tegra_artwork_files[$tegra_index]}" && \
       python3 - "$tegra_source" "${tegra_artwork_dimensions[$tegra_index]}" <<'PY'
@@ -373,10 +373,10 @@ except (OSError, ValueError, struct.error):
 raise SystemExit(0 if valid else 1)
 PY
     then
-      tegra_artwork_available[$tegra_index]=1
+      tegra_artwork_available[tegra_index]=1
       tegra_any_downloaded=1
     else
-      tegra_artwork_available[$tegra_index]=0
+      tegra_artwork_available[tegra_index]=0
       tegra_all_downloaded=0
     fi
   done
