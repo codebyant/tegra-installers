@@ -152,22 +152,44 @@ fi
 agent_tmp=$(mktemp -d)
 trap 'rm -rf -- "$agent_tmp"' EXIT INT TERM
 
-# Picks the newest tag of the channel from GitHub's release list (newest first).
+# Keeps the first tag of the channel among the ones read from stdin.
+agent_pick_tag() {
+  while IFS= read -r agent_tag; do
+    case "${agent_channel}:${agent_tag}" in
+      stable:v*-*) ;;
+      stable:v*) printf '%s\n' "$agent_tag"; break ;;
+      beta:v*-beta.*) printf '%s\n' "$agent_tag"; break ;;
+      nightly:v*-nightly.*) printf '%s\n' "$agent_tag"; break ;;
+    esac
+  done
+}
+
+# Reads the newest tag from the channel manifest published with the releases. It is a plain
+# download: GitHub's API allows only 60 anonymous requests per hour for a whole IP address.
+# The tag is only a pointer here; what gets installed is still checked against the signature.
+agent_manifest_tag() {
+  if [ "$agent_channel" = 'stable' ]; then
+    agent_manifest_url="${agent_download_base%/download}/latest/download/stable.json"
+  else
+    agent_manifest_url="${agent_download_base}/channel-${agent_channel}/${agent_channel}.json"
+  fi
+  agent_fetch "$agent_manifest_url" "${agent_tmp}/channel.json" 2>/dev/null || return 0
+  sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${agent_tmp}/channel.json" | agent_pick_tag
+}
+
+# Falls back to GitHub's release list (newest first) when there is no manifest to read.
 agent_resolve_tag() {
+  agent_found=$(agent_manifest_tag)
+  if [ -n "$agent_found" ]; then
+    printf '%s\n' "$agent_found"
+    return 0
+  fi
   if [ "$agent_channel" = 'stable' ]; then
     agent_fetch "${agent_repo_api}/releases/latest" "${agent_tmp}/releases.json" || return 1
   else
     agent_fetch "${agent_repo_api}/releases?per_page=50" "${agent_tmp}/releases.json" || return 1
   fi
-  sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${agent_tmp}/releases.json" \
-    | while IFS= read -r agent_tag; do
-        case "${agent_channel}:${agent_tag}" in
-          stable:v*-*) ;;
-          stable:v*) printf '%s\n' "$agent_tag"; break ;;
-          beta:v*-beta.*) printf '%s\n' "$agent_tag"; break ;;
-          nightly:v*-nightly.*) printf '%s\n' "$agent_tag"; break ;;
-        esac
-      done
+  sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${agent_tmp}/releases.json" | agent_pick_tag
 }
 
 if [ -z "$agent_version" ]; then
