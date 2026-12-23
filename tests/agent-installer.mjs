@@ -55,8 +55,21 @@ await addRelease('v0.8.0', { wrongKey: true })
 await addRelease('v0.7.0', { noArchive: true })
 
 const listed = ['v1.1.0-nightly.202612010600', 'v1.1.0-beta.2', 'v1.0.1', 'v1.0.0']
+const manifests = new Map()
+let apiLimited = false
+let apiCalls = 0
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
+  if (url.pathname.startsWith('/api/')) {
+    apiCalls += 1
+    if (apiLimited) {
+      res.statusCode = 403
+      return res.end('rate limit exceeded')
+    }
+  }
+  if (manifests.has(url.pathname)) {
+    return res.end(JSON.stringify({ v: 1, tag: manifests.get(url.pathname) }, null, 2))
+  }
   if (url.pathname === '/api/releases/latest') {
     res.setHeader('Content-Type', 'application/json')
     return res.end(JSON.stringify({ tag_name: 'v1.0.1', name: 'v1.0.1' }, null, 2))
@@ -139,6 +152,27 @@ try {
   result = await run(['--channel', 'nightly'])
   assert.equal(result.code, 0, result.stderr)
   assert.equal((await takeCalls())[1], 'v1.1.0-nightly.202612010600')
+
+  // With channel manifests published, GitHub's rate-limited API is not needed at all.
+  apiLimited = true
+  apiCalls = 0
+  manifests.set('/latest/download/stable.json', 'v1.0.1')
+  manifests.set('/download/channel-beta/beta.json', 'v1.1.0-beta.2')
+  for (const [args, tag] of [[[], 'v1.0.1'], [['--beta'], 'v1.1.0-beta.2']]) {
+    result = await run(args)
+    assert.equal(result.code, 0, result.stderr)
+    assert.equal((await takeCalls())[1], tag)
+  }
+  assert.equal(apiCalls, 0)
+
+  // A manifest naming a tag of another channel is ignored, and nothing is installed without a tag.
+  manifests.set('/latest/download/stable.json', 'v1.1.0-beta.2')
+  result = await run([])
+  assert.notEqual(result.code, 0)
+  assert.match(result.stderr, /Could not find the stable releases/)
+  assert.deepEqual(await takeCalls(), [])
+  apiLimited = false
+  manifests.clear()
 
   // An exact version skips the lookup.
   result = await run(['--version', 'v1.0.0'])
